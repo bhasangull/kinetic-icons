@@ -83,7 +83,7 @@
 		releaseTimer = setTimeout(() => (moving = -1), 340);
 	}
 	function commit(id: number, spot: Spot) {
-		if (audible) sound.play('drop');
+		if (audible) sound.play();
 		board = place(board, id, spot);
 		selected = selected.map((value, row) => (board[row].includes(value) ? value : -1));
 		settle(id);
@@ -130,7 +130,7 @@
 		if (lifted === undefined) {
 			if (Math.hypot(event.clientX - p.x, event.clientY - p.y) < 5) return;
 			lifted = p.id;
-			if (audible) sound.play('lift');
+
 			isSuppress = true;
 		}
 		const x = event.clientX - p.left - p.dx,
@@ -138,7 +138,6 @@
 		offset = 'translate3d(' + x + 'px,' + y + 'px,0)';
 		const spot = hit(x / p.unit + 0.4, y / p.unit + 0.4);
 		if (spot?.row !== target?.row || spot?.index !== target?.index) {
-			if (audible && spot && target) sound.play('move');
 			target = spot;
 		}
 	}
@@ -159,7 +158,7 @@
 	function act(button: HTMLButtonElement, id: number) {
 		const row = locate(board, id).row;
 		selected[row] = selected[row] === id ? -1 : id;
-		if (audible) sound.play('press', icons[id][1], selected[row] === id);
+		if (audible) sound.play();
 		if (prefersReducedMotion.current) return;
 		const part = button.querySelector('g')!;
 		for (const animation of part.getAnimations()) animation.cancel();
@@ -182,7 +181,7 @@
 			if (e.repeat) return;
 			if (lifted === undefined) {
 				lifted = id;
-				if (audible) sound.play('lift');
+
 				target = locate(board, id);
 				message(id, target);
 			} else if (target) {
@@ -223,7 +222,7 @@
 		}
 		const limit = board[row].length - Number(board[row].includes(id));
 		index = Math.max(0, Math.min(index, row < 2 ? Math.min(7, limit) : limit));
-		if (audible && (row !== target.row || index !== target.index)) sound.play('move');
+
 		target = { row, index };
 		message(id, target);
 	}
@@ -379,7 +378,7 @@
 			if (event.detail) event.currentTarget.blur();
 			muted = !muted;
 			if (muted) sound.dispose();
-			else sound.play('press');
+			else sound.play();
 		}}
 	>
 		<svg
