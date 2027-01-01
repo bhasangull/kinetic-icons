@@ -1,9 +1,18 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { iconSound } from './icon-sound';
 	import { columns, icons, initial, locate, place, type Spot } from './kinetic-icons';
 
-	let { locale, autoplay = false }: { locale: 'en' | 'tr'; autoplay?: boolean } = $props();
+	let {
+		locale,
+		soundLabel,
+		autoplay = false,
+	}: { locale: 'en' | 'tr'; soundLabel?: string; autoplay?: boolean } = $props();
+	const sound = iconSound();
+	let muted = $state(false);
+	const audible = $derived(!autoplay && !muted);
+	onDestroy(sound.dispose);
 	const instructions = $props.id();
 	const tr = $derived(locale === 'tr');
 	const areas = $derived(
@@ -74,6 +83,7 @@
 		releaseTimer = setTimeout(() => (moving = -1), 340);
 	}
 	function commit(id: number, spot: Spot) {
+		if (audible) sound.play('drop');
 		board = place(board, id, spot);
 		selected = selected.map((value, row) => (board[row].includes(value) ? value : -1));
 		settle(id);
@@ -83,6 +93,7 @@
 		if (autoplay || pointer || lifted !== undefined || !event.isPrimary || event.button !== 0)
 			return;
 		isSuppress = false;
+		if (audible) sound.unlock();
 		const button = event.currentTarget;
 		const rect = button.getBoundingClientRect(),
 			box = panel.getBoundingClientRect();
@@ -119,13 +130,17 @@
 		if (lifted === undefined) {
 			if (Math.hypot(event.clientX - p.x, event.clientY - p.y) < 5) return;
 			lifted = p.id;
+			if (audible) sound.play('lift');
 			isSuppress = true;
 		}
 		const x = event.clientX - p.left - p.dx,
 			y = event.clientY - p.top - p.dy;
 		offset = 'translate3d(' + x + 'px,' + y + 'px,0)';
 		const spot = hit(x / p.unit + 0.4, y / p.unit + 0.4);
-		if (spot?.row !== target?.row || spot?.index !== target?.index) target = spot;
+		if (spot?.row !== target?.row || spot?.index !== target?.index) {
+			if (audible && spot && target) sound.play('move');
+			target = spot;
+		}
 	}
 	function stop() {
 		if (pointer?.button.hasPointerCapture(pointer.key))
@@ -144,6 +159,7 @@
 	function act(button: HTMLButtonElement, id: number) {
 		const row = locate(board, id).row;
 		selected[row] = selected[row] === id ? -1 : id;
+		if (audible) sound.play('press', icons[id][1], selected[row] === id);
 		if (prefersReducedMotion.current) return;
 		const part = button.querySelector('g')!;
 		for (const animation of part.getAnimations()) animation.cancel();
@@ -166,6 +182,7 @@
 			if (e.repeat) return;
 			if (lifted === undefined) {
 				lifted = id;
+				if (audible) sound.play('lift');
 				target = locate(board, id);
 				message(id, target);
 			} else if (target) {
@@ -205,7 +222,9 @@
 			}
 		}
 		const limit = board[row].length - Number(board[row].includes(id));
-		target = { row, index: Math.max(0, Math.min(index, row < 2 ? Math.min(7, limit) : limit)) };
+		index = Math.max(0, Math.min(index, row < 2 ? Math.min(7, limit) : limit));
+		if (audible && (row !== target.row || index !== target.index)) sound.play('move');
+		target = { row, index };
 		message(id, target);
 	}
 	function travel(node: HTMLElement, spot: Spot) {
@@ -305,6 +324,7 @@
 				aria-pressed={isActive}
 				aria-describedby={instructions}
 				aria-keyshortcuts="Space ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
+				class="key"
 				data-icon={id}
 				data-row={spot.row}
 				use:travel={spot}
@@ -349,6 +369,36 @@
 	<span class="sr-only" role="status">{announcement}</span>
 </div>
 
+{#if !autoplay}
+	<button
+		type="button"
+		class="sound"
+		aria-label={soundLabel ?? (tr ? 'İkon sesleri' : 'Icon sounds')}
+		aria-pressed={!muted}
+		onclick={(event) => {
+			if (event.detail) event.currentTarget.blur();
+			muted = !muted;
+			if (muted) sound.dispose();
+			else sound.play('press');
+		}}
+	>
+		<svg
+			viewBox="0 0 24 24"
+			width="20"
+			height="20"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.6"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M3 9h4l5-4v14l-5-4H3z" />
+			{#if muted}<path d="m16 10 5 5m0-5-5 5" />{:else}<path d="M15 9q3 3 0 6m3-9q6 6 0 12" />{/if}
+		</svg>
+	</button>
+{/if}
+
 <style>
 	.studio {
 		container-type: inline-size;
@@ -367,7 +417,7 @@
 		isolation: isolate;
 		transition: height 320ms cubic-bezier(0.2, 0.84, 0.26, 1);
 	}
-	button {
+	.key {
 		--ink: #363534;
 		--rim: #2619091c;
 		--shade: #ebe9e7;
@@ -418,7 +468,7 @@
 		height: 1px;
 		background: var(--border);
 	}
-	button {
+	.key {
 		position: absolute;
 		left: 0;
 		top: 0;
@@ -439,19 +489,19 @@
 			border-radius 190ms;
 		-webkit-tap-highlight-color: transparent;
 	}
-	button:not([data-row='2']) {
+	.key:not([data-row='2']) {
 		width: 8.4cqw;
 		height: 8.4cqw;
 		margin: 0.8cqw;
 		border-radius: 2.4cqw;
 	}
-	button::after {
+	.key::after {
 		content: '';
 		position: absolute;
 		inset: -1cqw;
 		border-radius: inherit;
 	}
-	button[data-row='2'] {
+	.key[data-row='2'] {
 		--ink: var(--fg);
 		--shade: var(--surface);
 		--shine: color-mix(in srgb, var(--fg) 5%, transparent);
@@ -481,7 +531,7 @@
 			box-shadow 180ms,
 			color 180ms;
 	}
-	svg {
+	.cap svg {
 		width: 45%;
 		height: 45%;
 		overflow: visible;
@@ -527,10 +577,10 @@
 	.front {
 		z-index: 2;
 	}
-	.panel button.held {
+	.panel .key.held {
 		z-index: 4;
 	}
-	.panel button.floating {
+	.panel .key.floating {
 		transition-property: width, height, margin, border-radius;
 	}
 	.held .cap {
@@ -541,24 +591,24 @@
 			0 1cqw 2cqw #0002,
 			0 2cqw 4cqw #0002;
 	}
-	button:focus-visible {
+	.key:focus-visible {
 		outline: 2px solid var(--ink);
 		outline-offset: 3px;
 	}
 	@media (hover: hover) {
-		.panel:not(.dragging) button:hover .part {
+		.panel:not(.dragging) .key:hover .part {
 			transform: var(--pose);
 		}
-		.panel:not(.dragging) button:hover .cap {
+		.panel:not(.dragging) .key:hover .cap {
 			transform: translateY(-0.32cqw);
 		}
 	}
-	.panel:not(.dragging) button:active .cap {
+	.panel:not(.dragging) .key:active .cap {
 		transform: translateY(0.25cqw) scale(0.94);
 		transition-duration: 80ms;
 	}
 	.demo .part,
-	button:focus-visible .part {
+	.key:focus-visible .part {
 		transform: var(--pose);
 	}
 	.autoplay .front .cap {
@@ -572,13 +622,30 @@
 	@media (prefers-reduced-motion: reduce) {
 		.panel,
 		.rail,
-		.panel button.floating,
-		button,
-		.panel button .cap,
+		.panel .key.floating,
+		.key,
+		.panel .key .cap,
 		.part,
 		i {
 			transition: none;
 			animation: none;
 		}
+	}
+	.sound {
+		position: absolute;
+		top: 0.25rem;
+		right: 0;
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		border-radius: 50%;
+	}
+	.sound:hover,
+	.sound:focus-visible {
+		color: var(--fg);
 	}
 </style>
