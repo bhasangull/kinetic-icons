@@ -1,4 +1,4 @@
-# Kinetic Icons
+# Icon Workbench
 
 Arrange 30 animated SVG icons across two toolbars and a shared tray. Hover to preview each movement or press to play it. Drag from any row to insert, reorder or swap. Dropping outside cancels the move.
 
