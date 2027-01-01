@@ -12,9 +12,15 @@
 			: ['Light toolbar', 'Dark toolbar', 'Icons'],
 	);
 	const text = (id: number) => icons[id][tr ? 0 : 1];
-	const top = [0, 1.43, 3.18];
+	const top = [0, 1.52, 3.42];
+	const pitch = 0.82;
+	function railWidth(count: number) {
+		return (Math.max(1, count) * pitch + 0.18) * 12.5 + 'cqw';
+	}
 	function coords({ row, index }: Spot) {
-		return { x: index % columns, y: top[row] + Math.floor(index / columns) * 1.07 };
+		return row < 2
+			? { x: (columns - 1) / 2 + (index - (layout[row].length - 1) / 2) * pitch, y: top[row] }
+			: { x: index % columns, y: top[row] + Math.floor(index / columns) * 1.07 };
 	}
 	const position = ({ x, y }: { x: number; y: number }) =>
 		'translate3d(' + (x + 0.1) * 12.5 + 'cqw,' + (y + 0.1) * 12.5 + 'cqw,0)';
@@ -85,8 +91,8 @@
 			id,
 			x: event.clientX,
 			y: event.clientY,
-			dx: event.clientX - rect.left,
-			dy: event.clientY - rect.top,
+			dx: event.clientX - rect.left + ((box.width / columns) * 0.8 - rect.width) / 2,
+			dy: event.clientY - rect.top + ((box.width / columns) * 0.8 - rect.height) / 2,
 			left: box.left,
 			top: box.top,
 			unit: box.width / columns,
@@ -96,8 +102,14 @@
 	}
 	function hit(x: number, y: number): Spot | undefined {
 		if (x < -0.22 || x > 8.22 || y < -0.28 || y > top[2] + reserve * 1.07 + 0.3) return;
-		const row = y < 1.21 ? 0 : y < 2.48 ? 1 : 2;
-		const line = row === 2 ? Math.max(0, Math.floor((y - top[2]) / 1.07)) : 0;
+		const row = y < 1.26 ? 0 : y < 2.85 ? 1 : 2;
+		if (row < 2) {
+			// Use the destination size throughout the drag so expansion never moves the hit boundaries.
+			const count = Math.min(columns, board[row].length + Number(!board[row].includes(lifted!)));
+			const slot = Math.floor((x - columns / 2) / pitch + count / 2);
+			return { row, index: Math.max(0, Math.min(count - 1, slot)) };
+		}
+		const line = Math.max(0, Math.floor((y - top[2]) / 1.07));
 		const index = line * columns + Math.max(0, Math.min(columns - 1, Math.floor(x)));
 		return { row, index: Math.min(index, board[row].length) };
 	}
@@ -278,6 +290,7 @@
 				aria-hidden="true"
 				class="rail"
 				class:darkbar={row === 1}
+				style:width={railWidth(layout[row].length)}
 				style:top={top[row] * 12.5 + 'cqw'}
 			></div>
 		{/each}
@@ -322,7 +335,7 @@
 						stroke="currentColor"
 						stroke-linecap="round"
 						stroke-linejoin="round"
-						stroke-width="1.75"
+						stroke-width="1.65"
 						aria-hidden="true"
 					>
 						{#if icon[2]}<path d={icon[2]} />{/if}
@@ -339,7 +352,7 @@
 <style>
 	.studio {
 		container-type: inline-size;
-		width: min(100%, 32rem);
+		width: min(100%, 28rem);
 		margin: 2.4rem auto;
 		user-select: none;
 		-webkit-user-select: none;
@@ -356,8 +369,9 @@
 	}
 	button {
 		--ink: #363534;
-		--rim: #cccac6;
-		--shade: #eae9e6;
+		--rim: #2619091c;
+		--shade: #ebe9e7;
+		--shine: #fffffff5;
 		--glow: #fff;
 		--dim: #241d141c;
 		--shadow: #2118042b;
@@ -365,16 +379,20 @@
 	.darkbar {
 		--ink: #f5f4f0;
 		--rim: #121213;
-		--shade: #252527;
+		--shade: #202022;
+		--shine: #ffffff12;
 		--glow: #ffffff25;
 		--dim: #0003;
 		--shadow: #0009;
 	}
 	.rail {
 		position: absolute;
-		inset-inline: 0;
-		height: 12.5cqw;
-		border-radius: 4cqw;
+		left: 50%;
+		transform: translateX(-50%);
+		transition: width 320ms cubic-bezier(0.2, 0.84, 0.26, 1);
+		height: 11.6cqw;
+		margin-top: 0.45cqw;
+		border-radius: 3.65cqw;
 		background: linear-gradient(180deg, #faf9f7, #e6e4e0);
 		box-shadow:
 			0 0 0 1px #b1aba659,
@@ -394,7 +412,7 @@
 	}
 	.divider {
 		position: absolute;
-		top: 34.8cqw;
+		top: 36.7cqw;
 		left: 1.25cqw;
 		right: 1.25cqw;
 		height: 1px;
@@ -406,14 +424,26 @@
 		top: 0;
 		width: 10cqw;
 		height: 10cqw;
+		margin: 0;
 		display: block;
 		border: none;
 		padding: 0;
 		background: none;
 		touch-action: none;
 		border-radius: 2.7cqw;
-		transition: transform 320ms cubic-bezier(0.2, 0.84, 0.26, 1);
+		transition:
+			transform 320ms cubic-bezier(0.2, 0.84, 0.26, 1),
+			width 190ms,
+			height 190ms,
+			margin 190ms,
+			border-radius 190ms;
 		-webkit-tap-highlight-color: transparent;
+	}
+	button:not([data-row='2']) {
+		width: 8.4cqw;
+		height: 8.4cqw;
+		margin: 0.8cqw;
+		border-radius: 2.4cqw;
 	}
 	button::after {
 		content: '';
@@ -424,6 +454,7 @@
 	button[data-row='2'] {
 		--ink: var(--fg);
 		--shade: var(--surface);
+		--shine: color-mix(in srgb, var(--fg) 5%, transparent);
 		--rim: color-mix(in srgb, var(--fg) 10%, var(--surface));
 		--glow: color-mix(in srgb, var(--fg) 8%, var(--surface));
 		--dim: #0000000a;
@@ -438,12 +469,12 @@
 		position: relative;
 		pointer-events: none;
 		color: var(--ink);
-		background: linear-gradient(175deg, #ffffff0d, transparent), var(--shade);
+		background: linear-gradient(180deg, var(--shine), transparent), var(--shade);
 		box-shadow:
 			inset 0 1px 1px var(--glow),
 			0 0 0 1px var(--rim),
-			0 0.35cqw 0.4cqw var(--dim),
-			0 1cqw 1.6cqw -0.9cqw var(--shadow);
+			0 1px 1px var(--dim),
+			0 2px 5px -1px var(--shadow);
 		transition:
 			transform 215ms cubic-bezier(0.2, 0.8, 0.2, 1.14),
 			background-color 180ms,
@@ -451,8 +482,8 @@
 			color 180ms;
 	}
 	svg {
-		width: 48%;
-		height: 48%;
+		width: 45%;
+		height: 45%;
 		overflow: visible;
 	}
 	g,
@@ -473,7 +504,7 @@
 		position: absolute;
 		right: 11%;
 		top: 11%;
-		width: 1.15cqw;
+		width: 12%;
 		aspect-ratio: 1;
 		border-radius: 50%;
 		background: #48bd94;
@@ -500,7 +531,7 @@
 		z-index: 4;
 	}
 	.panel button.floating {
-		transition: none;
+		transition-property: width, height, margin, border-radius;
 	}
 	.held .cap {
 		transform: translateY(-0.8cqw) scale(1.1) rotate(-5deg);
@@ -540,6 +571,8 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.panel,
+		.rail,
+		.panel button.floating,
 		button,
 		.panel button .cap,
 		.part,
