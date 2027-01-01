@@ -69,9 +69,7 @@
 	}
 	function commit(id: number, spot: Spot) {
 		board = place(board, id, spot);
-		selected = selected.map((value, row) =>
-			row === spot.row ? id : board[row].includes(value) ? value : -1,
-		);
+		selected = selected.map((value, row) => (board[row].includes(value) ? value : -1));
 		settle(id);
 		message(id, locate(board, id));
 	}
@@ -280,16 +278,8 @@
 				aria-hidden="true"
 				class="rail"
 				class:darkbar={row === 1}
-				class:over={target?.row === row}
 				style:top={top[row] * 12.5 + 'cqw'}
-			>
-				{#each Array.from({ length: columns }) as _, index (index)}
-					<span
-						class:empty={index >= layout[row].length}
-						class:landing={target?.row === row && index === layout[row].indexOf(lifted ?? -1)}
-					></span>
-				{/each}
-			</div>
+			></div>
 		{/each}
 		<div class="divider" aria-hidden="true"></div>
 		{#each icons as icon, id (id)}
@@ -364,35 +354,26 @@
 		isolation: isolate;
 		transition: height 320ms cubic-bezier(0.2, 0.84, 0.26, 1);
 	}
-	.rail,
 	button {
 		--ink: #363534;
 		--rim: #cccac6;
 		--shade: #eae9e6;
 		--glow: #fff;
-		--key: #fbfaf8;
 		--dim: #241d141c;
 		--shadow: #2118042b;
-		--well: #cbc8c2;
 	}
 	.darkbar {
 		--ink: #f5f4f0;
 		--rim: #121213;
 		--shade: #252527;
 		--glow: #ffffff25;
-		--key: #39393c;
 		--dim: #0003;
 		--shadow: #0009;
-		--well: #111113;
 	}
 	.rail {
 		position: absolute;
 		inset-inline: 0;
 		height: 12.5cqw;
-		display: grid;
-		grid-template-columns: repeat(8, 1fr);
-		align-items: center;
-		justify-items: center;
 		border-radius: 4cqw;
 		background: linear-gradient(180deg, #faf9f7, #e6e4e0);
 		box-shadow:
@@ -401,7 +382,6 @@
 			0 1px 2px #211a141a,
 			0 7px 15px -7px #16100a40,
 			0 18px 38px -18px #19151147;
-		transition: box-shadow 180ms;
 	}
 	.rail.darkbar {
 		background: linear-gradient(180deg, #323234, #1d1d1f);
@@ -411,38 +391,6 @@
 			0 1px 2px #0003,
 			0 8px 18px -8px #0007,
 			0 19px 38px -18px #0005;
-	}
-	.rail.over {
-		box-shadow:
-			0 0 0 1.5px #58bb9a,
-			0 9px 24px -10px #163c3450;
-	}
-	.rail span {
-		width: 10cqw;
-		aspect-ratio: 1;
-		display: grid;
-		place-items: center;
-		border-radius: 2.7cqw;
-		box-sizing: border-box;
-	}
-	.rail .empty,
-	.rail .landing {
-		border: 1px dashed color-mix(in srgb, var(--ink) 24%, transparent);
-		background: color-mix(in srgb, var(--ink) 3%, transparent);
-	}
-	.empty:after,
-	.landing:after {
-		content: '';
-		width: 2.3cqw;
-		height: 2.3cqw;
-		background:
-			linear-gradient(currentColor, currentColor) center/100% 1.4px no-repeat,
-			linear-gradient(currentColor, currentColor) center/1.4px 100% no-repeat;
-		color: color-mix(in srgb, var(--ink) 37%, transparent);
-	}
-	.rail .landing {
-		border-color: #32b38a;
-		background: #51c59d30;
 	}
 	.divider {
 		position: absolute;
@@ -475,7 +423,6 @@
 	}
 	button[data-row='2'] {
 		--ink: var(--fg);
-		--key: color-mix(in srgb, var(--fg) 4%, var(--surface));
 		--shade: var(--surface);
 		--rim: color-mix(in srgb, var(--fg) 10%, var(--surface));
 		--glow: color-mix(in srgb, var(--fg) 8%, var(--surface));
@@ -491,7 +438,7 @@
 		position: relative;
 		pointer-events: none;
 		color: var(--ink);
-		background: linear-gradient(175deg, var(--key), var(--shade));
+		background: linear-gradient(175deg, #ffffff0d, transparent), var(--shade);
 		box-shadow:
 			inset 0 1px 1px var(--glow),
 			0 0 0 1px var(--rim),
@@ -499,6 +446,7 @@
 			0 1cqw 1.6cqw -0.9cqw var(--shadow);
 		transition:
 			transform 215ms cubic-bezier(0.2, 0.8, 0.2, 1.14),
+			background-color 180ms,
 			box-shadow 180ms,
 			color 180ms;
 	}
@@ -538,7 +486,7 @@
 			opacity 160ms,
 			transform 240ms cubic-bezier(0.2, 0.85, 0.28, 1.4);
 	}
-	.active i {
+	.panel:not(.dragging) .active i {
 		opacity: 1;
 		transform: scale(1);
 	}
@@ -563,7 +511,7 @@
 			0 2cqw 4cqw #0002;
 	}
 	button:focus-visible {
-		outline: 2px solid #4bb897;
+		outline: 2px solid var(--ink);
 		outline-offset: 3px;
 	}
 	@media (hover: hover) {
@@ -595,8 +543,7 @@
 		button,
 		.panel button .cap,
 		.part,
-		i,
-		.rail {
+		i {
 			transition: none;
 			animation: none;
 		}
